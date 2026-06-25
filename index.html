@@ -48,6 +48,9 @@
   html{scroll-behavior:smooth;}
   html.skip-splash body{overflow:auto;}
 
+  /* scroll-margin-top تعويض ارتفاع الشريط الثابت */
+  section[id], footer[id]{scroll-margin-top:72px;}
+
   body{
     margin:0;
     font-family:var(--font-body);
@@ -168,8 +171,9 @@
     position:sticky;
     top:0;
     z-index:50;
-    background:rgba(246,249,248,.9);
+    background:rgba(246,249,248,.95);
     backdrop-filter:saturate(160%) blur(10px);
+    -webkit-backdrop-filter:saturate(160%) blur(10px);
     border-bottom:1px solid var(--line);
   }
   .topbar-inner{
@@ -178,9 +182,8 @@
     justify-content:space-between;
     gap:18px;
     padding-block:12px;
-    flex-wrap:wrap;
   }
-  .brand{display:flex;align-items:center;gap:12px;}
+  .brand{display:flex;align-items:center;gap:12px;flex-shrink:0;}
   .brand-badge{
     width:42px;height:42px;
     display:flex;align-items:center;justify-content:center;flex-shrink:0;
@@ -189,9 +192,36 @@
   .brand-text{font-family:var(--font-display);font-weight:800;font-size:.95rem;line-height:1.35;}
   .brand-text span{display:block;font-family:var(--font-body);font-weight:500;font-size:.74rem;color:var(--muted);}
 
+  /* زر الهامبرغر - موبايل فقط */
+  .nav-toggle{
+    display:none;
+    flex-direction:column;
+    justify-content:center;
+    align-items:center;
+    width:40px;height:40px;
+    background:var(--surface);
+    border:1.5px solid var(--line);
+    border-radius:var(--radius-sm);
+    cursor:pointer;
+    gap:5px;
+    flex-shrink:0;
+    transition:background .2s;
+  }
+  .nav-toggle:hover{background:var(--secondary-soft);}
+  .nav-toggle span{
+    display:block;
+    width:20px;height:2px;
+    background:var(--secondary);
+    border-radius:2px;
+    transition:transform .3s ease, opacity .3s ease;
+  }
+  .nav-toggle.open span:nth-child(1){transform:translateY(7px) rotate(45deg);}
+  .nav-toggle.open span:nth-child(2){opacity:0;}
+  .nav-toggle.open span:nth-child(3){transform:translateY(-7px) rotate(-45deg);}
+
   .nav-pills{
     display:flex;
-    gap:6px;
+    gap:4px;
     overflow-x:auto;
     scrollbar-width:none;
     max-width:100%;
@@ -208,6 +238,32 @@
     transition:background .2s ease, color .2s ease;
   }
   .nav-pills a:hover,.nav-pills a.active{background:var(--secondary);color:#fff;}
+
+  @media (max-width:700px){
+    .nav-toggle{display:flex;}
+    .nav-pills{
+      display:none;
+      position:absolute;
+      top:100%;
+      right:0; left:0;
+      background:rgba(246,249,248,.98);
+      backdrop-filter:saturate(160%) blur(10px);
+      -webkit-backdrop-filter:saturate(160%) blur(10px);
+      border-bottom:1px solid var(--line);
+      flex-direction:column;
+      padding:12px 24px 20px;
+      gap:4px;
+      z-index:49;
+    }
+    .nav-pills.open{display:flex;}
+    .nav-pills a{
+      border-radius:var(--radius-sm);
+      padding:12px 16px;
+      font-size:.95rem;
+    }
+    .topbar-inner{position:relative;flex-wrap:nowrap;}
+    .brand-text{font-size:.82rem;}
+  }
 
   /* ===== Hero ===== */
   .hero{
@@ -366,11 +422,16 @@
   @media (max-width:768px){
     .footer-grid{grid-template-columns:1fr;}
     .section-head{flex-direction:column;}
+    .card-grid{grid-template-columns:1fr;}
+    .hero h1{font-size:1.5rem;}
   }
   @media (max-width:480px){
     .container{padding-inline:16px;}
-    .hero{padding-block:42px 30px;}
-    .logo-mark{width:92px;height:90px;}
+    .hero{padding-block:36px 24px;}
+    .logo-mark{width:84px;height:82px;}
+    .service-section{padding-block:24px;}
+    .card{padding:20px 18px;}
+    .btn{font-size:.9rem;padding:11px 16px;}
   }
 
   @media (prefers-reduced-motion:reduce){
@@ -459,7 +520,10 @@
         <span>جامعة بني سويف</span>
       </div>
     </div>
-    <nav class="nav-pills" aria-label="روابط سريعة">
+    <button class="nav-toggle" id="navToggle" aria-label="فتح القائمة" aria-expanded="false">
+      <span></span><span></span><span></span>
+    </button>
+    <nav class="nav-pills" id="navPills" aria-label="روابط سريعة">
       <a href="#top" data-nav>الرئيسية</a>
       <a href="#receipts" data-nav>الإيصالات</a>
       <a href="#student-affairs" data-nav>شئون الطلاب</a>
@@ -643,9 +707,9 @@
           <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor"><use href="#ic-mail"/></svg>
           ar2010111@gmail.com
         </a>
-        <a class="contact-item" href="tel:00000000">
+        <a class="contact-item" href="tel:0000000">
           <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor"><use href="#ic-phone"/></svg>
-          01090785280
+          0000000
         </a>
       </div>
     </div>
@@ -695,9 +759,36 @@
       document.querySelectorAll('.reveal').forEach(function(el){ el.classList.add('is-visible'); });
     }
 
-    // تمييز الرابط النشط في القائمة العلوية
+    // ===== تنقل سلس مع تعويض الشريط الثابت =====
     var navLinks = Array.prototype.slice.call(document.querySelectorAll('[data-nav]'));
-    var sections = navLinks.map(function(a){ return document.querySelector(a.getAttribute('href')); }).filter(Boolean);
+    
+    navLinks.forEach(function(link){
+      link.addEventListener('click', function(e){
+        var href = link.getAttribute('href');
+        if(!href || href.charAt(0) !== '#') return;
+        var target = document.getElementById(href.slice(1));
+        if(!target) return;
+        e.preventDefault();
+        
+        // إغلاق قائمة الموبايل إن كانت مفتوحة
+        var pills = document.getElementById('navPills');
+        var toggle = document.getElementById('navToggle');
+        if(pills){ pills.classList.remove('open'); }
+        if(toggle){ toggle.classList.remove('open'); toggle.setAttribute('aria-expanded','false'); }
+
+        // تمرير مع تعويض ارتفاع الشريط (الـ scroll-margin-top في CSS يكفي، لكن هذا احتياطي)
+        var headerH = document.querySelector('.topbar') ? document.querySelector('.topbar').offsetHeight : 72;
+        var y = target.getBoundingClientRect().top + window.pageYOffset - headerH - 8;
+        window.scrollTo({top: Math.max(0, y), behavior: prefersReduced ? 'auto' : 'smooth'});
+      });
+    });
+
+    // تمييز الرابط النشط في القائمة العلوية
+    var sections = navLinks.map(function(a){
+      var id = a.getAttribute('href');
+      return id ? document.querySelector(id) : null;
+    }).filter(Boolean);
+
     if('IntersectionObserver' in window && sections.length){
       var navObserver = new IntersectionObserver(function(entries){
         entries.forEach(function(entry){
@@ -706,8 +797,27 @@
             navLinks.forEach(function(a){ a.classList.toggle('active', a.getAttribute('href') === id); });
           }
         });
-      }, {rootMargin:'-45% 0px -45% 0px'});
+      }, {rootMargin:'-30% 0px -60% 0px'});
       sections.forEach(function(s){ navObserver.observe(s); });
+    }
+
+    // ===== زر الهامبرغر =====
+    var navToggle = document.getElementById('navToggle');
+    var navPills = document.getElementById('navPills');
+    if(navToggle && navPills){
+      navToggle.addEventListener('click', function(){
+        var isOpen = navPills.classList.toggle('open');
+        navToggle.classList.toggle('open', isOpen);
+        navToggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+      });
+      // إغلاق القائمة عند الضغط خارجها
+      document.addEventListener('click', function(e){
+        if(!navToggle.contains(e.target) && !navPills.contains(e.target)){
+          navPills.classList.remove('open');
+          navToggle.classList.remove('open');
+          navToggle.setAttribute('aria-expanded','false');
+        }
+      });
     }
 
     var yearEl = document.getElementById('year');
